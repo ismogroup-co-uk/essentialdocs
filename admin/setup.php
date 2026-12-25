@@ -65,6 +65,7 @@ if ($action === 'save') {
 	// Stored the other way round, so that the code is printed when nothing was ever saved.
 	$error += dolibarr_set_const($db, 'ESSENTIALDOCS_NO_QR_CODE', GETPOSTINT('qrcode') ? '0' : '1', 'chaine', 0, '', $conf->entity) > 0 ? 0 : 1;
 	$error += dolibarr_set_const($db, 'ESSENTIALDOCS_NO_FACTURX', GETPOSTINT('facturx') ? '0' : '1', 'chaine', 0, '', $conf->entity) > 0 ? 0 : 1;
+	$error += dolibarr_set_const($db, 'ESSENTIALDOCS_FACTURX_MENTION', GETPOSTINT('facturxmention') ? '1' : '0', 'chaine', 0, '', $conf->entity) > 0 ? 0 : 1;
 	setEventMessages($langs->trans($error ? 'Error' : 'SetupSaved'), null, $error ? 'errors' : 'mesgs');
 	header('Location: '.$_SERVER['PHP_SELF']);
 	exit;
@@ -98,6 +99,9 @@ print '<td><input type="checkbox" id="qrcode" name="qrcode" value="1"'.(getDolGl
 // Shown even without EInvoicing, so that the feature can be discovered; the help tells what it needs.
 print '<tr class="oddeven"><td><label for="facturx">'.$langs->trans('EssentialFacturx').'</label><br><span class="opacitymedium">'.$langs->trans('EssentialFacturxHelp').'</span></td>';
 print '<td><input type="checkbox" id="facturx" name="facturx" value="1"'.(getDolGlobalInt('ESSENTIALDOCS_NO_FACTURX') ? '' : ' checked').'></td></tr>';
+// Off by default: an update must not change the look of the invoices by itself.
+print '<tr class="oddeven"><td><label for="facturxmention">'.$langs->trans('EssentialFacturxMention').'</label><br><span class="opacitymedium">'.$langs->trans('EssentialFacturxMentionHelp').'</span></td>';
+print '<td><input type="checkbox" id="facturxmention" name="facturxmention" value="1"'.(getDolGlobalInt('ESSENTIALDOCS_FACTURX_MENTION') ? ' checked' : '').'></td></tr>';
 print '</table><div class="center"><input type="submit" class="button button-save" value="'.$langs->trans('Save').'"></div></form>';
 
 // State of the default models, since they can also be changed in the setup of each module.

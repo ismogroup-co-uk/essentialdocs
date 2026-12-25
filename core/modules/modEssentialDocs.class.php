@@ -47,7 +47,7 @@ class modEssentialDocs extends DolibarrModules
 		$this->name = 'EssentialDocs';
 		$this->description = 'Module502140Desc';
 		$this->editor_name = 'SCTG Development - Ronan Le Meillat';
-		$this->version = '24.0.2';
+		$this->version = '24.0.3';
 		$this->const_name = 'MAIN_MODULE_ESSENTIALDOCS';
 		// File img/object_essentialdocs.png. Its square shape makes it as large as the icons of the other modules.
 		$this->picto = 'essentialdocs@essentialdocs';

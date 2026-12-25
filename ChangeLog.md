@@ -1,5 +1,9 @@
 # ChangeLog
 
+## 24.0.3
+
+NEW option to say at the bottom of the invoice that it contains the electronic invoice, with its Factur-X profile
+
 ## 24.0.2
 
 NEW icon of the module

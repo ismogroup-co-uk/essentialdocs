@@ -59,6 +59,10 @@ EInvoicing (`class/utils/`). This module writes no XML and has no library of its
 - **Failure**: the new file is written beside, then renamed. The ordinary PDF is never lost, and the user gets a warning.
 - **Archive format**: Factur-X requires PDF/A-3, so `PDF_USE_A` is forced during the drawing when the option is active.
 - **Format FACTURX of EInvoicing**: it makes `<ref>_facturx.pdf` itself from our PDF. No `_cii.xml`, so nothing is done here.
+- **Mention** (option): `mark()` writes it on a copy of the PDF, and the XML is attached to that copy. In real time the XML
+  is made after the PDF, so the page cannot know about it while it is drawn. A PDF without data never has the mention.
+- **Words of the mention**: the profile is read from the XML. The version of the CII syntax (D16B, D22B...) is left out: the
+  XML does not state it. It says "contains", not "complies with", since the module does not validate the data.
 
 ## Settings
 
@@ -67,6 +71,7 @@ EInvoicing (`class/utils/`). This module writes no XML and has no library of its
 | `ESSENTIALDOCS_COLOR_MAIN`, `ESSENTIALDOCS_COLOR_ACCENT` | Colours, six hexadecimal digits; empty for the default ones |
 | `ESSENTIALDOCS_NO_QR_CODE` | 1 to remove the QR code |
 | `ESSENTIALDOCS_NO_FACTURX` | 1 to leave the XML out of the PDF |
+| `ESSENTIALDOCS_FACTURX_MENTION` | 1 to say at the bottom of the first page that the data are inside |
 
 They are stored per entity. The module has no table and no permission of its own.
 

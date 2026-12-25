@@ -117,15 +117,40 @@ function invoice($customer, $vat = 20.0, $source = 0)
 }
 
 /**
+ * Tell if a text is printed in a PDF.
+ *
+ * TCPDF writes the characters of its embedded fonts as UTF-16, in compressed streams.
+ * The XML inside is in UTF-8, so its own words cannot be taken for printed ones.
+ *
+ * @param	string	$pdf	Full path of the PDF
+ * @param	string	$text	Text, on one line
+ * @return	bool
+ */
+function printed($pdf, $text)
+{
+	$wanted = mb_convert_encoding($text, 'UTF-16BE', 'UTF-8');
+	preg_match_all('/(?<!end)stream\r?\n(.*?)\r?\nendstream/s', (string) file_get_contents($pdf), $streams);
+	foreach ($streams[1] as $stream) {
+		// A page copied from another file may not be compressed.
+		$content = @gzuncompress($stream);
+		if (strpos(stripslashes($content === false ? $stream : $content), $wanted) !== false) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
  * Generate the PDF, and compare what it holds with what is expected.
  *
  * @param	Facture	$invoice	Invoice
  * @param	string	$name		Name of the check and of the copy
  * @param	bool	$attached	Is the XML expected inside?
  * @param	bool	$warning	Is a warning expected?
+ * @param	string	$mention	Words expected at the bottom of the page, empty for no mention at all
  * @return	void
  */
-function produce($invoice, $name, $attached, $warning = false)
+function produce($invoice, $name, $attached, $warning = false, $mention = '')
 {
 	global $conf, $langs, $out;
 	$before = serialize($conf->global);
@@ -151,6 +176,8 @@ function produce($invoice, $name, $attached, $warning = false)
 		return strpos($text, 'Factur-X:') === 0;
 	});
 	check("$name: ".($warning ? 'warning' : 'no warning'), $warning === !empty($ours), implode(' | ', $invoice->warnings));
+	// Whatever the case, a PDF without data must never pretend to have some.
+	check("$name: ".($mention ? 'mention' : 'no mention'), printed($pdf, 'Factur-X') === ($mention !== '') && ($mention === '' || printed($pdf, $mention)));
 	check("$name: no leftover", !glob(dirname($pdf).'/*.tmp'));
 	copy($pdf, "$out/$name.pdf");
 }
@@ -226,6 +253,35 @@ $conf->global->ESSENTIALDOCS_NO_FACTURX = '1';
 produce($invoice, 'switched-off', false);
 unset($conf->global->ESSENTIALDOCS_NO_FACTURX);
 
+// The mention at the bottom is an option. Checked on a new invoice too: in real time, its XML does not exist yet
+// when the page is drawn.
+$words = 'contains the electronic invoice in the Factur-X format (CII syntax, EN 16931 profile)';
+$conf->global->ESSENTIALDOCS_FACTURX_MENTION = '1';
+// The page is copied to receive the mention: its links, for example to pay online, must still work.
+$conf->global->INVOICE_FREE_TEXT = '<a href="https://example.com/terms">Terms of sale</a>';
+$conf->global->ESSENTIALDOCS_NO_FACTURX = '1';
+produce($invoice, 'link-only', false);
+unset($conf->global->ESSENTIALDOCS_NO_FACTURX);
+$conf->global->ESSENTIALDOCS_FACTURX_MENTION = '0';
+produce($invoice, 'link-and-data', true);
+$conf->global->ESSENTIALDOCS_FACTURX_MENTION = '1';
+produce($invoice, 'mention', true, false, $words);
+foreach (array('link-only', 'link-and-data', 'mention') as $name) {
+	check("$name: link kept", strpos((string) file_get_contents("$out/$name.pdf"), 'example.com/terms') !== false);
+}
+unset($conf->global->INVOICE_FREE_TEXT);
+$conf->global->ESSENTIALDOCS_NO_FACTURX = '1';
+produce($invoice, 'mention-switched-off', false);
+unset($conf->global->ESSENTIALDOCS_NO_FACTURX);
+$first = invoice($french);
+for ($i = 0; $i < 40; $i++) {
+	$first->addline("Example line $i", 10, 1, 20);
+}
+produce($first, 'mention-draft', false);
+check('validated', $first->validate($user) > 0, $first->error);
+produce($first, 'mention-first-time', true, false, $words);
+unset($conf->global->ESSENTIALDOCS_FACTURX_MENTION);
+
 // The amounts of a credit note have opposite signs in Dolibarr and in the XML.
 $credit = invoice($french, 20.0, $invoice->id);
 check('credit note validated', $credit->validate($user) > 0, $credit->error);
@@ -238,6 +294,15 @@ produce($abroad, 'british-before', false);
 generateXml($abroad);
 produce($abroad, 'british', true);
 
+// The profile printed is the one of the XML, whatever EInvoicing is set to now.
+$conf->global->ESSENTIALDOCS_FACTURX_MENTION = '1';
+$xml = EssentialFacturx::xmlPath(DOL_DATA_ROOT.'/'.$abroad->last_main_doc);
+$good = (string) file_get_contents($xml);
+file_put_contents($xml, str_replace('urn:cen.eu:en16931:2017<', 'urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr<', $good));
+produce($abroad, 'mention-other-profile', true, false, 'EXTENDED-CTC-FR profile');
+file_put_contents($xml, $good);
+// The setting stays on for the cases below: old or damaged data must give a PDF without mention.
+
 // An invoice changed after its XML was made: the old data must not go out with the new page.
 $xml = EssentialFacturx::xmlPath(DOL_DATA_ROOT.'/'.$abroad->last_main_doc);
 $good = (string) file_get_contents($xml);
@@ -248,13 +313,14 @@ $abroad->validate($user);
 produce($abroad, 'changed', false, true);
 // Made again, it fits again.
 generateXml($abroad);
-produce($abroad, 'changed-then-made-again', true);
+produce($abroad, 'changed-then-made-again', true, false, $words);
 // Same amounts, other number: the case of a file copied by hand into the wrong folder.
 $fresh = (string) file_get_contents($xml);
 file_put_contents($xml, str_replace($abroad->ref, 'FA2000/0001', $fresh));
 produce($abroad, 'other-number', false, true);
 file_put_contents($xml, substr($good, 0, 500));
 produce($abroad, 'damaged', false, true);
+unset($conf->global->ESSENTIALDOCS_FACTURX_MENTION);
 
 // A seller without VAT: the XML then needs the reason, which Dolibarr keeps with the rate.
 $db->query("UPDATE ".MAIN_DB_PREFIX."c_tva SET einvoice_vatex = 'VATEX-FR-FRANCHISE' WHERE taux = 0 AND fk_pays = 1");

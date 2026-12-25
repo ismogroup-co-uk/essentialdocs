@@ -36,6 +36,21 @@ require_once DOL_DOCUMENT_ROOT.'/core/lib/pdf.lib.php';
  */
 class EssentialFacturx
 {
+	/**
+	 * Names of the profiles, by the identifier written in the XML (BT-24).
+	 *
+	 * The version of the CII syntax (D16B, D22B...) is not there on purpose: the XML does not
+	 * say it, and it changes with the releases of Factur-X, so nothing could back that claim.
+	 */
+	const PROFILES = array(
+		'urn:factur-x.eu:1p0:minimum' => 'MINIMUM',
+		'urn:factur-x.eu:1p0:basicwl' => 'BASIC WL',
+		'urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic' => 'BASIC',
+		'urn:cen.eu:en16931:2017' => 'EN 16931',
+		'urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended' => 'EXTENDED',
+		'urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr' => 'EXTENDED-CTC-FR',
+	);
+
 	/** @var string Reason of the failure, as a translated text; empty if there is none */
 	public $error = '';
 
@@ -66,9 +81,11 @@ class EssentialFacturx
 	 *
 	 * @param	Facture	$invoice	Invoice
 	 * @param	string	$pdf		Full path of its PDF
+	 * @param	?callable(TCPDF, string):void	$mention	Writes on the first page that the data are inside; it
+	 *								receives the page and the name of the profile. Null for no mention
 	 * @return	int					1 if attached, 0 if there is nothing to attach, -1 if refused or failed (see $error)
 	 */
-	public function attach($invoice, $pdf)
+	public function attach($invoice, $pdf, $mention = null)
 	{
 		global $langs;
 
@@ -86,8 +103,9 @@ class EssentialFacturx
 
 		// Written beside, then renamed: if anything fails, the ordinary PDF is still there and complete.
 		$temporary = $pdf.'.tmp';
+		$marked = $pdf.'.mention.tmp';
 		try {
-			$merger = $this->merger($xml, $pdf);
+			$merger = $this->merger($xml, $mention && $this->mark($pdf, $marked, $this->profile($xml), $mention) ? $marked : $pdf);
 			// The merger writes a new document: without this, the properties of the first one would be lost.
 			$merger->setKeywordTemplate((string) pdfExtractMetadata($pdf, 'Keywords'));
 			$merger->setSubjectTemplate((string) pdfExtractMetadata($pdf, 'Subject'));
@@ -108,6 +126,58 @@ class EssentialFacturx
 			dol_syslog(__METHOD__.' '.$e->getMessage(), LOG_ERR);
 			$this->error = $langs->trans('EssentialXmlNotAttached', $e->getMessage());
 			return -1;
+		} finally {
+			if (is_file($marked)) {
+				unlink($marked);
+			}
+		}
+	}
+
+	/**
+	 * Copy the PDF with a mention on its first page.
+	 *
+	 * The mention cannot be written with the rest of the page: in real time, EInvoicing makes the
+	 * XML after the PDF, so nobody knows yet whether there will be data. Written here, on a copy
+	 * used only if the XML is attached, it can never be found on a PDF without data.
+	 * Only the first page: the last ones may come from another module that adds terms of sale.
+	 *
+	 * @param	string	$pdf		Full path of the PDF, which is not changed
+	 * @param	string	$copy		Full path of the copy
+	 * @param	string	$profile	Name of the profile, empty if unknown
+	 * @param	callable(TCPDF, string):void	$mention	See attach()
+	 * @return	bool				False if there is no copy: the data matter more than the mention, so this is not an error
+	 */
+	protected function mark($pdf, $copy, $profile, $mention)
+	{
+		if ($profile === '') {
+			return false;
+		}
+		try {
+			// The class of the core, for its fonts: they are written inside the file, as the archive format requires.
+			$document = pdf_getInstance();
+			if (!method_exists($document, 'setSourceFile')) {
+				return false; // Import of pages switched off with MAIN_DISABLE_TCPDI
+			}
+			$document->setPrintHeader(false);
+			$document->setPrintFooter(false);
+			$document->setAutoPageBreak(false, 0);
+			$pages = $document->setSourceFile($pdf);
+			for ($page = 1; $page <= $pages; $page++) {
+				$template = $document->importPage($page);
+				$size = $document->getTemplateSize($template);
+				$document->AddPage($size['h'] > $size['w'] ? 'P' : 'L', array($size['w'], $size['h']));
+				$document->useTemplate($template);
+				// A page is copied without its links, such as the one to pay online: they are added separately.
+				$document->importAnnotations($page);
+				if ($page === 1) {
+					$mention($document, $profile);
+				}
+			}
+			$document->Output($copy, 'F');
+			return is_file($copy);
+		} catch (Throwable $e) {
+			dol_syslog(__METHOD__.' '.$e->getMessage(), LOG_WARNING);
+			return false;
 		}
 	}
 
@@ -141,20 +211,10 @@ class EssentialFacturx
 	 */
 	public function matches($invoice, $xml)
 	{
-		$document = new DOMDocument();
-		// LIBXML_NONET: an XML must never make the server read an address on the network.
-		if (!@$document->load($xml, LIBXML_NONET)) {
+		$read = $this->reader($xml);
+		if (!$read) {
 			return false;
 		}
-		$xpath = new DOMXPath($document);
-		// Names without their prefix, since the prefix is free in the standard.
-		$read = static function ($path) use ($xpath) {
-			$query = '';
-			foreach (explode('/', $path) as $name) {
-				$query .= "/*[local-name()='".$name."']";
-			}
-			return trim((string) $xpath->evaluate('string('.$query.')'));
-		};
 		$settlement = 'CrossIndustryInvoice/SupplyChainTradeTransaction/ApplicableHeaderTradeSettlement/';
 		$totals = $settlement.'SpecifiedTradeSettlementHeaderMonetarySummation/';
 
@@ -168,5 +228,41 @@ class EssentialFacturx
 			&& $read($settlement.'InvoiceCurrencyCode') === getDolCurrency()
 			&& $same($read($totals.'TaxBasisTotalAmount'), $invoice->total_ht)
 			&& $same($read($totals.'GrandTotalAmount'), $invoice->total_ttc);
+	}
+
+	/**
+	 * Name of the profile that the XML declares.
+	 *
+	 * @param	string	$xml	Full path of the XML
+	 * @return	string			One of PROFILES, empty if unknown
+	 */
+	public function profile($xml)
+	{
+		$read = $this->reader($xml);
+		return $read ? self::PROFILES[$read('CrossIndustryInvoice/ExchangedDocumentContext/GuidelineSpecifiedDocumentContextParameter/ID')] ?? '' : '';
+	}
+
+	/**
+	 * Open an XML and give a function that reads its values.
+	 *
+	 * @param	string	$xml	Full path of the XML
+	 * @return	?callable(string):string	Takes a path such as "A/B/C", gives its text or an empty one; null if the file is damaged
+	 */
+	protected function reader($xml)
+	{
+		$document = new DOMDocument();
+		// LIBXML_NONET: an XML must never make the server read an address on the network.
+		if (!@$document->load($xml, LIBXML_NONET)) {
+			return null;
+		}
+		$xpath = new DOMXPath($document);
+		// Names without their prefix, since the prefix is free in the standard.
+		return static function ($path) use ($xpath) {
+			$query = '';
+			foreach (explode('/', $path) as $name) {
+				$query .= "/*[local-name()='".$name."']";
+			}
+			return trim((string) $xpath->evaluate('string('.$query.')'));
+		};
 	}
 }

@@ -78,7 +78,10 @@ class pdf_essentialinvoice extends pdf_sponge
 	protected function esAfterFile($object)
 	{
 		$facturx = new EssentialFacturx();
-		if ($facturx->attach($object, $this->result['fullpath']) < 0) {
+		$mention = getDolGlobalInt('ESSENTIALDOCS_FACTURX_MENTION') ? function ($pdf, $profile) {
+			$this->esFacturxMention($pdf, $profile);
+		} : null;
+		if ($facturx->attach($object, $this->result['fullpath'], $mention) < 0) {
 			// The PDF is good, only without the data: a warning. The core gives it to scripts and to the API,
 			// but its pages only show warnings when the PDF itself has failed, so the user is told here.
 			$this->warnings[] = $facturx->error;
@@ -86,6 +89,26 @@ class pdf_essentialinvoice extends pdf_sponge
 				setEventMessages($facturx->error, null, 'warnings');
 			}
 		}
+	}
+
+	/**
+	 * Write that the electronic invoice is inside the file.
+	 *
+	 * It goes in the bottom margin, under the legal details, so that the page is
+	 * the same with and without it. "Contains" and not "complies with": the module
+	 * attaches the data but does not check them against the rules of the standard.
+	 *
+	 * @param	TCPDF	$pdf		First page
+	 * @param	string	$profile	Name of the Factur-X profile
+	 * @return	void
+	 */
+	protected function esFacturxMention($pdf, $profile)
+	{
+		$this->esFont($pdf, $this->esLangs, true);
+		$text = $this->esLangs->transnoentities('EssentialFacturxMentionText', $profile);
+		// 4 mm at least from the edge, which most printers cannot reach.
+		$y = min($this->page_hauteur - $this->marge_basse + 0.8, $this->page_hauteur - 7);
+		$this->esFit($pdf, $this->marge_gauche, $y, $this->page_largeur - $this->marge_gauche - $this->marge_droite, $text, 7, 'muted');
 	}
 
 	/**

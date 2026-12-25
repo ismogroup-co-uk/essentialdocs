@@ -224,9 +224,10 @@ trait EssentialStyle
 	 *
 	 * @param	TCPDF		$pdf			Document being drawn
 	 * @param	Translate	$outputlangs	Language of the document
+	 * @param	bool		$regularOnly	Leave out bold and italic: TCPDF puts each declared font in the file, even unused
 	 * @return	void
 	 */
-	protected function esFont($pdf, $outputlangs)
+	protected function esFont($pdf, $outputlangs, $regularOnly = false)
 	{
 		$latin = array('ca', 'cs', 'da', 'de', 'en', 'es', 'et', 'eu', 'fi', 'fr', 'ga', 'gl', 'hr', 'hu', 'is', 'it', 'lt', 'lv', 'nb', 'nl', 'pl', 'pt', 'ro', 'sk', 'sl', 'sq', 'sv', 'tr');
 		if (getDolGlobalString('MAIN_PDF_FORCE_FONT') || !in_array(substr($outputlangs->defaultlang, 0, 2), $latin)) {
@@ -235,7 +236,8 @@ trait EssentialStyle
 		}
 		$dir = dol_buildpath('/essentialdocs/fonts/', 0);
 		// No italic was shipped to keep the module small, but descriptions may ask for it: TCPDF stops on an unknown style.
-		foreach (array('' => 'figtree', 'I' => 'figtree', 'B' => 'figtreeb', 'BI' => 'figtreeb') as $style => $file) {
+		$files = array('' => 'figtree', 'I' => 'figtree', 'B' => 'figtreeb', 'BI' => 'figtreeb');
+		foreach ($regularOnly ? array('' => 'figtree') : $files as $style => $file) {
 			$pdf->AddFont('figtree', $style, $dir.$file.'.php');
 		}
 		$pdf->SetFont('figtree', '', 9);

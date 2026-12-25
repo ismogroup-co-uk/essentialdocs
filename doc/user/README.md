@@ -56,7 +56,11 @@ Then:
   PDF holds the data.
 - **Other customers**: on the invoice, generate the electronic invoice **first**, then the PDF.
 
-The PDF looks the same with or without the data. To see them, open the list of attachments of your PDF reader: the file is
+To tell your customers about it, tick **Say at the bottom of the invoice that it contains the electronic invoice** in the
+setup of EssentialDocs. The first page then ends with, for example: *This PDF contains the electronic invoice in the
+Factur-X format (CII syntax, EN 16931 profile).* It is printed only when the data are really inside.
+
+Without this option, the PDF looks the same with or without the data. To see them, open the list of attachments of your PDF reader: the file is
 named `factur-x.xml`.
 
 If you change an invoice, generate the electronic invoice again, then the PDF. When the number, the date or the totals
