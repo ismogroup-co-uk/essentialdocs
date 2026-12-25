@@ -142,14 +142,18 @@ trait EssentialStyle
 			'MAIN_PDF_TITLE_BACKGROUND_COLOR' => '',
 			'INVOICE_ADD_EPC_QR_CODE' => '',			// The code is next to the bank details, see pdf_essentialinvoice
 			'MAIN_PDF_FREETEXT_HEIGHT' => (string) ($this->esTextHeight + $this->esExtraHeight()),
-		);
+		) + $this->esExtraSettings($object);
 		$saved = array();
 		foreach ($settings as $name => $value) {
 			$saved[$name] = $conf->global->$name ?? null;
 			$conf->global->$name = $value;
 		}
 		try {
-			return parent::write_file($object, $outputlangs, $srctemplatepath, $hidedetails, $hidedesc, $hideref);
+			$result = parent::write_file($object, $outputlangs, $srctemplatepath, $hidedetails, $hidedesc, $hideref);
+			if ($result > 0) {
+				$this->esAfterFile($object);
+			}
+			return $result;
 		} finally {
 			foreach ($saved as $name => $value) {
 				if ($value === null) {
@@ -159,6 +163,27 @@ trait EssentialStyle
 				}
 			}
 		}
+	}
+
+	/**
+	 * Global settings that one kind of document needs in addition, while it is created.
+	 *
+	 * @param	CommonObject	$object		Document
+	 * @return	array<string,string>		Name and value
+	 */
+	protected function esExtraSettings($object)
+	{
+		return array();
+	}
+
+	/**
+	 * Called once the file is written and the other modules have been told about it.
+	 *
+	 * @param	CommonObject	$object		Document; the path of the file is in $this->result['fullpath']
+	 * @return	void
+	 */
+	protected function esAfterFile($object)
+	{
 	}
 
 	/**

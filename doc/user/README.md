@@ -42,6 +42,31 @@ The **QR code** contains the IBAN, the name of the account owner, the amount due
 
 It can be switched off in the setup page of the module.
 
+### Electronic invoice inside the PDF (Factur-X)
+
+The module **EInvoicing** of the Dolibarr community writes the electronic invoice as an XML file. EssentialDocs can put it
+inside the PDF, so that a single file is enough for people and for software. The XML file stays next to it.
+
+1. In the setup of EInvoicing, choose the format **CII**.
+2. In the setup of EssentialDocs, leave **Put the electronic invoice inside the PDF** ticked.
+
+Then:
+
+- **Customers for whom EInvoicing works alone** (in France, in real time): validate the invoice. Both files are made, and the
+  PDF holds the data.
+- **Other customers**: on the invoice, generate the electronic invoice **first**, then the PDF.
+
+The PDF looks the same with or without the data. To see them, open the list of attachments of your PDF reader: the file is
+named `factur-x.xml`.
+
+If you change an invoice, generate the electronic invoice again, then the PDF. When the number, the date or the totals
+differ, the XML is left out and a warning is shown. A change that keeps the same totals, such as the text of a line, is
+**not** detected.
+
+The module sends nothing: to give the file to your platform, use EInvoicing or do it by hand.
+
+### Next pages
+
 The next pages carry a short head and the titles of the columns:
 
 ![Next page](img/invoice-next-page.png)
@@ -62,5 +87,8 @@ end too low, all of them go to the next page.
 
 **The totals look like those of the standard model.** This is wanted for situation invoices, retained warranties and local
 taxes (IRPF, RE): these cases have rules of their own, and the block of Dolibarr is used.
+
+**My PDF holds no electronic invoice.** Look for the file ending in `_cii.xml` in the documents of the invoice. If it is
+missing, generate it first. With the format FACTURX of EInvoicing, the data are in a second PDF, ending in `_facturx.pdf`.
 
 **My logo is not printed.** Use a PNG or JPEG file. SVG and WebP are not supported in PDF files.

@@ -6,6 +6,7 @@ Clean, modern PDF models for Dolibarr 24: invoices, quotes, orders and delivery 
 
 - The amount to pay and its due date are at the top, in colour.
 - Invoices in euros carry a QR code: the banking app of the customer fills in the transfer.
+- With the EInvoicing module, the electronic invoice is put inside the PDF (Factur-X).
 - Quotes and delivery notes have a box to sign.
 - Titles and page numbers on every page; a line is never cut between two pages.
 - Two colours to choose. English, French, German, Portuguese and Spanish.

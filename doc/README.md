@@ -22,6 +22,7 @@ and signatures of protected methods, so it is tied to one major version of Dolib
 | Path | Content |
 |---|---|
 | `class/essentialstyle.trait.php` | The look: head, lines, totals, foot |
+| `class/essentialfacturx.class.php` | Puts the XML of EInvoicing inside the PDF |
 | `core/modules/<type>/doc/` | One class per document: what goes in the head, blocks after the lines |
 | `core/modules/modEssentialDocs.class.php` | Descriptor; adds and removes the models in `llx_document_model` |
 | `lib/essentialdocs.lib.php` | Default colours, list of the models |
@@ -42,7 +43,21 @@ and signatures of protected methods, so it is tied to one major version of Dolib
 6. `esAfterLines()` gives the top of the totals: just after the last line, never lower than the place kept by the core.
 7. `_pagefoot()` draws the legal details, the page number and, on the last page, the free text.
 
+8. `esAfterFile()` is called when the file is finished. Invoices use it to attach the XML, see below.
+
 Names starting with `es` are ours. The others are imposed by the core.
+
+## Electronic invoice
+
+EInvoicing writes `<ref>_cii.xml` next to the PDF. `EssentialFacturx::attach()` puts it inside, with the merger classes of
+EInvoicing (`class/utils/`). This module writes no XML and has no library of its own, to keep the legal rules in one place.
+
+- **When**: after the standard `write_file()`, not in a hook. In real time, EInvoicing writes the XML in the hook
+  `afterPDFCreation` of that method, and the order of the hooks of two modules is not guaranteed.
+- **Checks**: number, date, currency and totals must be those of the invoice. Otherwise the PDF stays without data.
+- **Failure**: the new file is written beside, then renamed. The ordinary PDF is never lost, and the user gets a warning.
+- **Archive format**: Factur-X requires PDF/A-3, so `PDF_USE_A` is forced during the drawing when the option is active.
+- **Format FACTURX of EInvoicing**: it makes `<ref>_facturx.pdf` itself from our PDF. No `_cii.xml`, so nothing is done here.
 
 ## Settings
 
@@ -50,6 +65,7 @@ Names starting with `es` are ours. The others are imposed by the core.
 |---|---|
 | `ESSENTIALDOCS_COLOR_MAIN`, `ESSENTIALDOCS_COLOR_ACCENT` | Colours, six hexadecimal digits; empty for the default ones |
 | `ESSENTIALDOCS_NO_QR_CODE` | 1 to remove the QR code |
+| `ESSENTIALDOCS_NO_FACTURX` | 1 to leave the XML out of the PDF |
 
 They are stored per entity. The module has no table and no permission of its own.
 
@@ -61,17 +77,21 @@ They are stored per entity. The module has no table and no permission of its own
 
 ## Tests
 
-Both must pass before a commit.
+All must pass before a commit.
 
 - `php test/comments.php`: at least 30 lines of comment for 100 lines of code in each PHP file.
 - `php test/documents.php <folder>`: creates invented customers and documents, checks the number of pages, PHP notices and
   settings, and leaves the files in the folder. **For a blank Dolibarr only**: it refuses to start if there are customers.
   Run it as the user of the web server. Then look at the files: no test can tell if a page is well laid out.
+- `php test/facturx.php <folder>`: same rules, needs EInvoicing. Checks when the XML is put inside, and when it must not be.
+  Then give the files to [veraPDF](https://verapdf.org) (`-f 3b`): all must pass, except `switched-off.pdf`.
+
+Scripts load more of the core than web pages do. After a change, also click both *Generate* buttons in a browser.
 
 The pictures of the user manual come from this test. Never use real documents for them.
 
 ## New version of Dolibarr
 
-1. Compare the signatures of the methods listed above in the four standard models.
+1. Compare the signatures of the methods listed above in the four standard models, and those of the merger classes of EInvoicing.
 2. Run the tests, and compare the totals with those of the standard models.
 3. Change the version in the descriptor and in `ChangeLog.md`.

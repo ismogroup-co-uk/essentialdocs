@@ -25,6 +25,7 @@ require_once DOL_DOCUMENT_ROOT.'/core/modules/facture/doc/pdf_sponge.modules.php
 require_once DOL_DOCUMENT_ROOT.'/compta/bank/class/account.class.php';
 dol_include_once('/essentialdocs/lib/essentialdocs.lib.php');
 dol_include_once('/essentialdocs/class/essentialstyle.trait.php');
+dol_include_once('/essentialdocs/class/essentialfacturx.class.php');
 
 /**
  * Customer invoice, deposit, replacement and credit note.
@@ -52,6 +53,39 @@ class pdf_essentialinvoice extends pdf_sponge
 	protected function esFreeTextName()
 	{
 		return 'INVOICE_FREE_TEXT';
+	}
+
+	/**
+	 * An electronic invoice must be made from a file in the archive format PDF/A-3.
+	 *
+	 * @param	Facture		$object		Invoice
+	 * @return	array<string,string>
+	 */
+	protected function esExtraSettings($object)
+	{
+		return EssentialFacturx::isAvailable() ? array('PDF_USE_A' => '3') : array();
+	}
+
+	/**
+	 * Attach the electronic invoice, if there is one.
+	 *
+	 * Done at the very end: when EInvoicing works in real time, it writes the XML
+	 * after the PDF, from the hook called by the standard model.
+	 *
+	 * @param	Facture		$object		Invoice
+	 * @return	void
+	 */
+	protected function esAfterFile($object)
+	{
+		$facturx = new EssentialFacturx();
+		if ($facturx->attach($object, $this->result['fullpath']) < 0) {
+			// The PDF is good, only without the data: a warning. The core gives it to scripts and to the API,
+			// but its pages only show warnings when the PDF itself has failed, so the user is told here.
+			$this->warnings[] = $facturx->error;
+			if (!defined('NOLOGIN')) {
+				setEventMessages($facturx->error, null, 'warnings');
+			}
+		}
 	}
 
 	/**

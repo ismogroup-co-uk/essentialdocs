@@ -47,7 +47,7 @@ class modEssentialDocs extends DolibarrModules
 		$this->name = 'EssentialDocs';
 		$this->description = 'Module502140Desc';
 		$this->editor_name = 'SCTG Development - Ronan Le Meillat';
-		$this->version = '24.0.0';
+		$this->version = '24.0.1';
 		$this->const_name = 'MAIN_MODULE_ESSENTIALDOCS';
 		$this->picto = 'fa-file-invoice';
 

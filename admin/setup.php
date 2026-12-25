@@ -18,7 +18,7 @@
 /**
  *	\file       essentialdocs/admin/setup.php
  *	\ingroup    essentialdocs
- *	\brief      Colours, QR code, and choice of the models as default ones
+ *	\brief      Colours, QR code, electronic invoice, and choice of the models as default ones
  */
 
 // The module may be in htdocs/custom or directly in htdocs.
@@ -64,6 +64,7 @@ if ($action === 'save') {
 	}
 	// Stored the other way round, so that the code is printed when nothing was ever saved.
 	$error += dolibarr_set_const($db, 'ESSENTIALDOCS_NO_QR_CODE', GETPOSTINT('qrcode') ? '0' : '1', 'chaine', 0, '', $conf->entity) > 0 ? 0 : 1;
+	$error += dolibarr_set_const($db, 'ESSENTIALDOCS_NO_FACTURX', GETPOSTINT('facturx') ? '0' : '1', 'chaine', 0, '', $conf->entity) > 0 ? 0 : 1;
 	setEventMessages($langs->trans($error ? 'Error' : 'SetupSaved'), null, $error ? 'errors' : 'mesgs');
 	header('Location: '.$_SERVER['PHP_SELF']);
 	exit;
@@ -94,6 +95,9 @@ foreach (ESSENTIALDOCS_COLORS as $name => $default) {
 }
 print '<tr class="oddeven"><td><label for="qrcode">'.$langs->trans('EssentialQrCode').'</label><br><span class="opacitymedium">'.$langs->trans('EssentialQrCodeHelp').'</span></td>';
 print '<td><input type="checkbox" id="qrcode" name="qrcode" value="1"'.(getDolGlobalInt('ESSENTIALDOCS_NO_QR_CODE') ? '' : ' checked').'></td></tr>';
+// Shown even without EInvoicing, so that the feature can be discovered; the help tells what it needs.
+print '<tr class="oddeven"><td><label for="facturx">'.$langs->trans('EssentialFacturx').'</label><br><span class="opacitymedium">'.$langs->trans('EssentialFacturxHelp').'</span></td>';
+print '<td><input type="checkbox" id="facturx" name="facturx" value="1"'.(getDolGlobalInt('ESSENTIALDOCS_NO_FACTURX') ? '' : ' checked').'></td></tr>';
 print '</table><div class="center"><input type="submit" class="button button-save" value="'.$langs->trans('Save').'"></div></form>';
 
 // State of the default models, since they can also be changed in the setup of each module.
