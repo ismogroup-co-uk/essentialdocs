@@ -28,6 +28,7 @@ and signatures of protected methods, so it is tied to one major version of Dolib
 | `lib/essentialdocs.lib.php` | Default colours, list of the models |
 | `admin/setup.php` | Setup page |
 | `fonts/` | Figtree, converted for TCPDF |
+| `img/` | Icon of the module: the PNG file is made from the SVG file, 256 pixels wide |
 | `test/` | See below |
 
 ## How a document is drawn

@@ -47,9 +47,10 @@ class modEssentialDocs extends DolibarrModules
 		$this->name = 'EssentialDocs';
 		$this->description = 'Module502140Desc';
 		$this->editor_name = 'SCTG Development - Ronan Le Meillat';
-		$this->version = '24.0.1';
+		$this->version = '24.0.2';
 		$this->const_name = 'MAIN_MODULE_ESSENTIALDOCS';
-		$this->picto = 'fa-file-invoice';
+		// File img/object_essentialdocs.png. Its square shape makes it as large as the icons of the other modules.
+		$this->picto = 'essentialdocs@essentialdocs';
 
 		// Tells the core to look for models in this module too.
 		$this->module_parts = array('models' => 1);
