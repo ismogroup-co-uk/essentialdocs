@@ -618,6 +618,11 @@ trait EssentialStyle
 	{
 		parent::defineColumnField($object, $outputlangs, $hidedetails, $hidedesc, $hideref);
 
+		// Units are switched on for the whole company, but many documents have none: an empty column only takes room.
+		if (!empty($this->cols['unit']['status']) && !array_filter(array_column($object->lines, 'fk_unit'))) {
+			$this->cols['unit']['status'] = false;
+		}
+
 		// Reading order of a line: what, how many, at what price, how much. The totals keep their place at the end.
 		$ranks = array('position' => 0, 'desc' => 5, 'photo' => 15, 'qty' => 30, 'unit' => 32, 'subprice' => 40, 'discount' => 50, 'progress' => 55, 'vat' => 60);
 		$widths = array('qty' => 14.0, 'subprice' => 25.0, 'vat' => 17.0, 'totalexcltax' => 28.0, 'totalincltax' => 28.0);
